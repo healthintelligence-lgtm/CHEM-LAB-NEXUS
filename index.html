@@ -730,22 +730,26 @@ const wy=(s,y)=>{const d=new Date(s+'T00:00:00Z');d.setUTCFullYear(y);return iso
 function rd(a,b){if(!a||!b)return[a,b,null,0];let t=df(a,b);if(t>=0&&t<=60)return[a,b,t,0];const Y=C.year;for(const ya of[Y,+a.slice(0,4)])for(const yb of[Y,Y+1,+b.slice(0,4)]){const a2=wy(a,ya),b2=wy(b,yb),t2=df(a2,b2);if(t2>=0&&t2<=60&&(a2!==a||b2!==b))return[a2,b2,t2,1]}return[a,b,null,2]}
 const kof=n=>{const t=n.trim(),m=t.match(/\(([^)]+)\)\s*$/);return C.alias[t.toLowerCase()]||(m?m[1].replace(/ /g,''):t)},pn=v=>{const m=String(v).replace(',','.').match(/[-+]?\d*\.?\d+/);return m?parseFloat(m[0]):null};
 const dmy=d=>typeof Utilities!=='undefined'?Utilities.formatDate(d,TZ,'d.M'):d.getDate()+'.'+(d.getMonth()+1);
+const MON3={JAN:1,FEB:2,MAR:3,APR:4,MEI:5,JUN:6,JUL:7,AGU:8,AGS:8,SEP:9,OKT:10,NOV:11,DES:12,MAY:5,AUG:8,OCT:10,DEC:12};
+/* format baru (SIMANTUL): sheet "NOV 2026 · AIR MINUM" -> {mx:'AIR MINUM', per:'2026-11'} */
+const shInfo=n=>{const m=n.trim().match(/^([A-Za-z]{3,9})\s+(\d{4})\s*[·•\-–—:|]\s*(.+)$/),k=m&&MON3[m[1].slice(0,3).toUpperCase()];return k?{mx:m[3].trim().toUpperCase(),per:m[2]+'-'+String(k).padStart(2,'0')}:null};
+const okMx=mx=>MX.includes(mx)||(C.mxu||[]).includes(mx),labOf=mx=>(C.mxu||[]).includes(mx)?'UDARA':'KIMIA';
 function psheet(rows,mx,per){const M={},K={'NO SPPC':'sppc','LOKASI':'lok','TANGGAL MASUK':'in','TANGGAL KELUAR':'out','STATUS':'st','NO SAMPEL':'s','INTERPRESTASI HASIL':'ip','INTERPRETASI HASIL':'ip'};
   rows.forEach((r,i)=>{for(let c=0;c<Math.min(6,r.length);c++){const t=nt(r[c]),k=t&&K[t.toUpperCase().replace(/\s+/g,' ')];if(k&&!M[k])M[k]=[i,c]}});
   if(!M.s||!M.sppc)return[];const me=Math.max(...Object.values(M).map(v=>v[0]));let end=rows.length;
   for(let i=me+1;i<rows.length;i++)if(rows[i].slice(0,4).some(x=>x&&String(x).includes('Kepala Instalasi'))){end=i;break}
   const P=[];for(let i=me+1;i<end;i++){const n=nt(rows[i][1]);if(n&&!/^[A-C]\.\s/.test(n))P.push([i,n,nt(rows[i][2])||'-'])}
-  const W=Math.max(...rows.map(r=>r.length)),g=(k,c)=>M[k]?rows[M[k][0]][c]:null,rl=C.rules[mx]||{},out=[];let cu={sppc:'-',lok:null,i:null,o:null};
+  const W=Math.max(...rows.map(r=>r.length)),g=(k,c)=>M[k]?rows[M[k][0]][c]:null,rl=C.rules[mx]||{},out=[];let cu={sppc:'-',lok:null,i:null,o:null,st:null};
   for(let c=M.s[1]+1;c<W;c++){const s=nid(g('s',c));if(!s)continue;const sp=nid(g('sppc',c));
-    if(sp)cu={sppc:sp,lok:cloc(g('lok',c)),i:cdate(g('in',c)),o:cdate(g('out',c))};else{cu.lok=cloc(g('lok',c))||cu.lok;cu.i=cdate(g('in',c))||cu.i;cu.o=cdate(g('out',c))||cu.o}
+    if(sp)cu={sppc:sp,lok:cloc(g('lok',c)),i:cdate(g('in',c)),o:cdate(g('out',c)),st:nt(g('st',c))};else{cu.lok=cloc(g('lok',c))||cu.lok;cu.i=cdate(g('in',c))||cu.i;cu.o=cdate(g('out',c))||cu.o;cu.st=nt(g('st',c))||cu.st}
     if(/^\d+$/.test(s)&&!cu.i&&!cu.o)continue;
     const pd=[],fl=[];for(const[i,n,a]of P){const raw=rows[i][c];if(raw==null||(typeof raw==='string'&&!raw.trim()))continue;if(raw instanceof Date){pd.push([n,dmy(raw)+' (cek)',a,0]);continue}
       const val=typeof raw==='number'?String(Number.isInteger(raw)?raw:+raw.toPrecision(6)):String(raw).trim();let o=0;
       if(mx==='MAKANAN'||mx==='NARKOBA'){if(/positif/i.test(val)&&!/negatif/i.test(val))o=1}
       else{const ru=rl[kof(n)];if(ru&&!val.startsWith('<')){const x=typeof raw==='number'?raw:pn(val);if(x!=null&&((ru[0]!=null&&x<ru[0])||(ru[1]!=null&&x>ru[1])))o=1}}
       if(o)fl.push(n);pd.push([n,val,a,o])}
-    const ip=(nt(g('ip',c))||'').toUpperCase(),hs=ip==='MS'||ip==='TMS'?'file':'auto',au=pd.length?(fl.length?'TMS':'MS'):'N/A',[di,dO,tat,dqq]=rd(cu.i,cu.o);
-    out.push({b:per,m:mx,sppc:cu.sppc,s,l:cu.lok||'Tidak Diketahui',in:di,out:dO,tat,dq:dqq,dr:dqq?[cu.i,cu.o]:null,st:/SUDAH/i.test(nt(g('st',c))||'')?'SUDAH':'BELUM',h:hs==='file'?ip:au,hs,auto:au,fl,pd})}
+    const ip=(nt(g('ip',c))||'').toUpperCase(),hs=ip==='MS'||ip==='TMS'?'file':'auto',au=!pd.length||(!Object.keys(rl).length&&mx!=='MAKANAN'&&mx!=='NARKOBA')?'N/A':(fl.length?'TMS':'MS'),[di,dO,tat,dqq]=rd(cu.i,cu.o);
+    out.push({b:per,m:mx,sppc:cu.sppc,s,l:cu.lok||'Tidak Diketahui',in:di,out:dO,tat,dq:dqq,dr:dqq?[cu.i,cu.o]:null,st:/SUDAH/i.test(cu.st||'')?'SUDAH':/PERBAIKAN/i.test(cu.st||'')?'PERBAIKAN':'BELUM',h:hs==='file'?ip:au,hs,auto:au,fl,pd})}
   return out}
 /* ----- Lab Udara: satu sheet per bulan (aturan sama dengan parse_udara_sheet di build_data.py) ----- */
 const BLID=BLN.map(x=>x.toLowerCase()),SEK=C.seksi||{},AU=C.analisU||{};
@@ -773,15 +777,17 @@ function pudara(rows,per,lb_){const M={};rows.slice(0,15).forEach((r,i)=>{const 
       out.push({lab:lb_,b:per,m:mx,sppc:g.sppc,s,l:cloc(g_('lok',c))||cloc(g.lok)||'Tidak Diketahui',in:gi,out:null,tat:null,dq:0,dr:null,dl:gd,tk,ket:ket||null,st:/SUDAH/i.test(st)?'SUDAH':'BELUM',
         h:ok?ks:'N/A',hs:ok?'file':'auto',auto:'N/A',fl:[],pd:pl.map(([n,v,an,se])=>[se===mx?n:n+' ['+se.toLowerCase().replace(/\b\w/g,x=>x.toUpperCase())+']',v,an,0])})}}
   return out}
-$('up').onchange=async e=>{const add=[],keys=new Set(),bad=[],info=[];
+$('up').onchange=async e=>{const add=[],keys=new Set(),mkeys=new Set(),bad=[],info=[];
   for(const f of e.target.files){try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellNF:true}),ms=wb.SheetNames.filter(n=>BLID.includes(n.trim().toLowerCase()));
     if(ms.length){/* file Lab Udara */const lb_=/PROGRAM/i.test(f.name)?'UDARA-P':'UDARA';let n=0;
       ms.forEach(sn=>{const p=C.year+'-'+String(BLID.indexOf(sn.trim().toLowerCase())+1).padStart(2,'0'),rs=pudara(urows(wb.Sheets[sn]),p,lb_);add.push(...rs);n+=rs.length;keys.add(lb_+'|'+p)});
       info.push(`${f.name}: ${n} sampel Lab ${LABS[lb_]}`);continue}
+    const ns=wb.SheetNames.map(sn=>[sn,shInfo(sn)]).filter(x=>x[1]&&okMx(x[1].mx));
+    if(ns.length){/* file rekap format baru (SIMANTUL) */let n=0;ns.forEach(([sn,si])=>{const rs=psheet(XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:null}).slice(0,120),si.mx,si.per);rs.forEach(r=>r.lab=labOf(si.mx));add.push(...rs);n+=rs.length;mkeys.add(labOf(si.mx)+'|'+si.per+'|'+si.mx)});info.push(`${f.name}: ${n} sampel (format SIMANTUL)`);continue}
     const mi=BLN.findIndex(x=>f.name.toUpperCase().includes(x));if(mi<0)throw'nama file harus memuat nama bulan (file Kimia) atau berisi sheet per bulan (file Udara)';const p=C.year+'-'+String(mi+1).padStart(2,'0');let n=0;
     wb.SheetNames.forEach(sn=>{const mx=sn.trim().toUpperCase();if(MX.includes(mx)){const rs=psheet(XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:null}).slice(0,120),mx,p);rs.forEach(r=>r.lab='KIMIA');add.push(...rs);n+=rs.length}});keys.add('KIMIA|'+p);info.push(`${f.name}: ${n} sampel Lab Kimia (${lb(p)})`)}catch(x){bad.push(f.name+': '+x)}}
-  if(keys.size){R=R.filter(r=>!keys.has(lab(r)+'|'+r.b)).concat(add).sort((a,b)=>a.b<b.b?-1:a.b>b.b?1:0);D.records=R;D.generated=new Date().toISOString().slice(0,16).replace('T',' ');fill();render();$('dl').hidden=false}
-  alert((keys.size?`Berhasil memuat:\n${info.join('\n')}\n\nData lab & bulan yang sama sudah diganti. Untuk membuatnya permanen: klik "Unduh data.js", lalu ganti file data.js di repositori dan deploy ulang.`:'Tidak ada data yang dimuat.')+(bad.length?'\n\nGagal:\n'+bad.join('\n'):''));e.target.value=''};
+  if(keys.size||mkeys.size){R=R.filter(r=>!keys.has(lab(r)+'|'+r.b)&&!mkeys.has(lab(r)+'|'+r.b+'|'+r.m)).concat(add).sort((a,b)=>a.b<b.b?-1:a.b>b.b?1:0);D.records=R;D.generated=new Date().toISOString().slice(0,16).replace('T',' ');fill();render();$('dl').hidden=false}
+  alert(((keys.size||mkeys.size)?`Berhasil memuat:\n${info.join('\n')}\n\nData lab & bulan yang sama sudah diganti. Untuk membuatnya permanen: klik "Unduh data.js", lalu ganti file data.js di repositori dan deploy ulang.`:'Tidak ada data yang dimuat.')+(bad.length?'\n\nGagal:\n'+bad.join('\n'):''));e.target.value=''};
 $('dl').onclick=()=>dl_('data.js','window.LAB_DATA='+JSON.stringify(D)+';','text/javascript');
 
 $('fX').onchange=()=>{fill();render()};$('segX').onclick=e=>{const x=e.target.closest('button');if(!x)return;$('fX').value=x.dataset.v;fill();render()};
@@ -827,10 +833,11 @@ try{sth(localStorage.getItem('th')||'dark')}catch(e){}
 $('th').onclick=()=>{sth(document.documentElement.dataset.theme==='dark'?'light':'dark');render()};
 fill();render();
 /* ===== Data langsung dari Google Sheets (lewat Apps Script); data.js jadi cadangan bila gagal ===== */
+const ARSIP=(window.LAB_DATA&&window.LAB_DATA.records||[]).slice();   /* arsip bulan lama dari data.js; bulan yang ada di Google Sheets menggantikannya */
 async function muat(force){if(!API)return;const st=$('src'),rf=$('rf');st.textContent='Memuat data dari Google Sheets…';rf.disabled=true;
-  try{const j=await(await fetch(API+(API.includes('?')?'&':'?')+(force?'refresh=1&':'')+'t='+Date.now())).json();if(!j.records)throw new Error(j.error||'format tidak dikenal');
-    D.records=R=j.records;D.generated=j.generated;fill();render();$('dl').hidden=true;
-    st.textContent='Sumber: Google Sheets, diperbarui '+j.generated+(j.errors&&j.errors.length?'. '+j.errors.length+' file gagal dibaca: '+j.errors.join(' | '):'')}
+  try{const j=await(await fetch(API+(API.includes('?')?'&':'?')+(force?'refresh=1&':'')+'t='+Date.now())).json();if(!j.records||!j.records.length)throw new Error(j.error||'folder tidak berisi data yang dikenali, data arsip data.js tetap ditampilkan');
+    const kk=r=>(r.lab||'KIMIA')+'|'+r.b+'|'+r.m,lv=new Set(j.records.map(kk));D.records=R=ARSIP.filter(r=>!lv.has(kk(r))).concat(j.records).sort((x,y)=>x.b<y.b?-1:x.b>y.b?1:0);D.generated=j.generated;fill();render();$('dl').hidden=true;
+    st.textContent='Sumber: Google Sheets, diperbarui '+j.generated+(R.length>j.records.length?' · ditambah arsip data.js ('+nf(R.length-j.records.length)+' sampel bulan lain)':'')+(j.errors&&j.errors.length?'. '+j.errors.length+' file gagal dibaca: '+j.errors.join(' | '):'')}
   catch(e){st.textContent='Google Sheets tidak terbaca ('+e.message+'). Menampilkan data tersimpan per '+(D.generated||'-')}
   rf.disabled=false}
 $('rf').hidden=!API;$('rf').onclick=()=>muat(true);muat();if(API)setInterval(()=>muat(),3e5);
